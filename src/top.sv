@@ -4,14 +4,13 @@
 //https://github.com/calint/tang-nano-20k--riscv--cache-sdram
 module top (
     `ifndef            __RTL_SIMULATION__
-        output wire  [5:0]  led,
+        //output wire  [5:0]  led,
         input              I_rst           ,
         output             O_tmds_clk_p    ,
         output             O_tmds_clk_n    ,
         output      [2:0]  O_tmds_data_p   ,//{r,g,b}
         output      [2:0]  O_tmds_data_n   ,
         
-        /******************
         output            ds_clk2,
         input             ds_miso2,
         output            ds_mosi2,
@@ -21,7 +20,6 @@ module top (
         input             ds_miso,
         output            ds_mosi,
         output            ds_cs,
-        **************/
 
 
         // "magic" port names that the Gowin EDA connects to the on-chip SDRAM
@@ -71,8 +69,6 @@ always @(posedge clk) begin
     end
 end
 
-wire  [63:0] count_pulses_where_sdram_controller_is_idle;
-wire  [63:0] count_pulses_where_ppu_is_idle;
 
 
 
@@ -123,6 +119,8 @@ end
     );
     defparam u_clkdiv.DIV_MODE="5";
     defparam u_clkdiv.GSREN="false";
+
+
 
     TMDS_rPLL u_tmds_rpll(
         .clkin     (I_clk     ),    //input clk 
@@ -179,9 +177,7 @@ HDMI hdmi_inst(
     .set_addr_to_frame_buffer__ack(set_addr_to_frame_buffer__ack),
     .processing_request_from__hdmi_controller(processing_request_from__hdmi_controller),
     .n_32bits_words_processed_by_current_hdmi_request(n_32bits_words_processed_by_current_hdmi_request),
-    .hdmi_ctrl_is_standby(hdmi_ctrl_is_standby),
-    .debug_signal(debug_signal),
-    .leds(led)
+    .hdmi_ctrl_is_standby(hdmi_ctrl_is_standby)
 );
 
 `ifdef __RTL_SIMULATION__
@@ -301,11 +297,6 @@ wire [31:0]  dout_sdram_manager__mapper;
 wire         wre_sdram_manager__mapper;
 
 
-wire  [21:0]  addr_sdram_manager__pixel_cpu;
-wire  [31:0]  din_sdram_manager__pixel_cpu;
-wire  [31:0]  dout_sdram_manager__pixel_cpu;
-wire          wre_sdram_manager__pixel_cpu;
-
 
 wire [21:0] addr_sdram_manager__pixel_ppu;
 wire [31:0] din_sdram_manager__pixel_ppu;
@@ -325,10 +316,6 @@ sdram_manager sdram_manager__ins(
     .dout_sdram_manager__hdmi_controller(dout_sdram_manager__hdmi_controller),
     .wre_sdram_manager__hdmi_controller(wre_sdram_manager__hdmi_controller),
     .processing_request_from__hdmi_controller(processing_request_from__hdmi_controller),
-    .addr_sdram_manager__pixel_cpu(addr_sdram_manager__pixel_cpu),
-    .din_sdram_manager__pixel_cpu(din_sdram_manager__pixel_cpu),
-    .dout_sdram_manager__pixel_cpu(dout_sdram_manager__pixel_cpu),
-    .wre_sdram_manager__pixel_cpu(wre_sdram_manager__pixel_cpu),
     .O_sdrc_init_done(O_sdrc_init_done),
     .O_sdrc_cmd_ack(O_sdrc_cmd_ack),
     .O_sdrc_data(O_sdrc_data),
@@ -347,10 +334,9 @@ sdram_manager sdram_manager__ins(
     .wre_sdram_manager__pixel_ppu(wre_sdram_manager__pixel_ppu),
     .processing_request_from__pixel_ppu(processing_request_from__pixel_ppu),
     .hdmi_ctrl_is_standby(hdmi_ctrl_is_standby),
-    //.debug_signal(debug_signal),
+    .debug_signal(debug_signal),
     .cpu_reseted(reset_cpu),
     .cpu_enabled(enable),
-    .count_pulses_where_sdram_controller_is_idle(count_pulses_where_sdram_controller_is_idle),
     .n_32bits_words_processed_by_current_pixel_ppu_request(n_32bits_words_processed_by_current_pixel_ppu_request),
     .n_32bits_words_processed_by_current_hdmi_request(n_32bits_words_processed_by_current_hdmi_request)
 );
@@ -407,6 +393,7 @@ assign wre_mapper =
 
 wire spi_comm_started;
 wire spi_can_access_memory;
+wire [15:0] gamepad_buttons_from_spi;
 `define __USE_UART__COM__
 spi spi_ins (
     .clk(clk),
@@ -424,7 +411,8 @@ spi spi_ins (
     .spi_comm_started(spi_comm_started),
     .spi_can_access_memory(spi_can_access_memory),
     .rx(rx),
-    .tx(tx)
+    .tx(tx),
+    .gamepad_buttons(gamepad_buttons_from_spi)
     //.leds(led)
 );
 
@@ -463,8 +451,7 @@ PPU ppu_ins(
     .hdmi_ctrl_is_standby(hdmi_ctrl_is_standby),
     //.debug_signal(debug_signal),
     .cpu_reseted(reset_cpu),
-    .cpu_enabled(enable),
-    .count_pulses_where_ppu_is_idle(count_pulses_where_ppu_is_idle)
+    .cpu_enabled(enable)
 );
 wire wre_main_memory;
 wire [12:0] addr_main_memory;
@@ -521,10 +508,8 @@ mapper mapper_ins(
     .input_to_sprite_buffer__cpu(input_to_sprite_buffer__cpu),
     .addr_to_sprite_buffer__cpu(addr_to_sprite_buffer__cpu),
     .ps2_buttons(ps2_buttons),
-    .count_pulses_since_riscv_started(count_pulses_since_riscv_started),
-    .count_pulses_where_sdram_controller_is_idle(count_pulses_where_sdram_controller_is_idle),
-    .count_pulses_where_ppu_is_idle(count_pulses_where_ppu_is_idle),
-    .centisecond_tick_count(centisecond_tick_count)
+    .centisecond_tick_count(centisecond_tick_count),
+    .gamepad_buttons_from_spi(gamepad_buttons_from_spi)
 );
 rv32im_cpu rv32im_cpu_inst(
     .clk(clk),
@@ -577,7 +562,6 @@ control_cpu control_cpu_ins(
     //.clk_out(clk_cpu)
 );
 
-/*************
 reg ps2_dat;
 always @(posedge clk) begin
 	ps2_dat<=ds_miso;
@@ -593,12 +577,10 @@ ps2_controller controller (
     .ps2_clk(ds_clk),
     .ps2_cmd(ds_mosi),
     .ps2_dat(ps2_dat),
-   // .debug_signal(debug_signal),
     .buttons(ps2_buttons)
 
 );
 
-******************/
 
 
 

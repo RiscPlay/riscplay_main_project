@@ -1,0 +1,118 @@
+
+<div>
+
+    <!-- Abas -->
+    <div class="row">
+        <template x-if="renderIdeTab">
+            <div  class="col" x-data="comp___ide_tab"  x-init="$nextTick(() => htmx.process($el))" hx-trigger="load" hx-get="comp___ide_tab.html">
+            </div>
+        </template>
+    </div>
+
+    <!-- Editor Ace -->
+    <div class="row">
+         <div class="col">
+            <div id="editor"></div>
+        </div>
+    </div>
+    <!-- Output -->
+    <template x-if="compiler_error">
+        <div class="alert alert-danger" role="alert" style="margin-top: 1em;">
+            <strong>Compiler error</strong>
+            <pre x-text="compiler_logs"></pre>
+        </div>
+    </template>
+
+    <div id="output" x-text="output" style="margin-top: 1em;"></div>
+
+
+    <template x-if="files_with_the_same_name.length>0">
+        <div class="alert alert-warning" role="alert">
+            <strong>Duplicate filenames:</strong>
+            Two or more files have the same name.
+            <ul>
+                <template x-for="f in files_with_the_same_name" :key="f">
+                    <li x-text="f"> </li>
+                </template>
+            </ul>
+        </div>
+    </template>
+
+    <template x-if="c_files.length>1">
+        <div class="alert alert-warning" role="alert">
+            <strong>Multiple C files:</strong>
+            The project contains two or more C source files (.c).
+            <ul>
+                <template x-for="f in c_files" :key="f">
+                    <li x-text="f"> </li>
+                </template>
+            </ul>
+        </div>
+    </template>
+    <template x-if="c_files.length==0">
+        <div class="alert alert-warning" role="alert">
+            <strong>Missing C file:</strong>
+            The project does not contain any C source files (.c).
+        </div>
+    </template>
+    <template x-if="s_files.length>1">
+        <div class="alert alert-warning" role="alert">
+            <strong>Multiple assembly files:</strong>
+            The project contains two or more assembly source files (.S).
+            <ul>
+                <template x-for="f in s_files" :key="f">
+                    <li x-text="f"> </li>
+                </template>
+            </ul>
+        </div>
+    </template>
+    <template x-if="s_files.length==0">
+        <div class="alert alert-warning" role="alert">
+            <strong>Missing assembly file:</strong>
+            The project contains two or more assembly source files (.S).
+        </div>
+    </template>
+        <template x-if="ld_files.length>1">
+        <div class="alert alert-warning" role="alert">
+            <strong>Multiple linker scripts:</strong>
+            The project contains two or more linker script (.ld).
+            <ul>
+                <template x-for="f in ld_files" :key="f">
+                    <li x-text="f"> </li>
+                </template>
+            </ul>
+        </div>
+    </template>
+
+    <template x-if="ld_files.length==0">
+        <div class="alert alert-warning" role="alert">
+            <strong>Missing linker script:</strong>
+            The project does not contain any linker script (.ld).
+        </div>
+    </template>
+
+    <template x-if="files_with_invalid_extension.length>0">
+        <div class="alert alert-warning" role="alert">
+            <strong>Invalid file extension:</strong>
+            One or more files have an unsupported extension.
+            <ul>
+                <template x-for="f in files_with_invalid_extension" :key="f">
+                    <li x-text="f"> </li>
+                </template>
+            </ul>
+        </div>
+    </template>
+
+    <template x-if="filenames_without_extension.length>0">
+        <div class="alert alert-warning" role="alert">
+            <strong>Missing file extensions:</strong>
+            One or more filenames do not have a file extension.
+            <ul>
+                <template x-for="f in filenames_without_extension" :key="f">
+                    <li x-text="f"> </li>
+                </template>
+            </ul>
+        </div>
+    </template>
+    
+</div>

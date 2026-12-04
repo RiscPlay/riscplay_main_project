@@ -1,5 +1,5 @@
 async function recv_data_from_endpoint_http_or_uart(addr_serv, addr_hex, length) {
-    if (addr_serv !== __UART_ADDR__) {
+    if (addr_serv !== __UART_ADDR__ && addr_serv!=__EMULAT0R_HIGH_LEVEL_ADDR__) {
         try {
             const res = await fetch(addr_serv + "/recv_data?n=" + (length) + "&addr=" + addr_hex);
             total_recv = total_to_req + total_recv;
@@ -11,7 +11,7 @@ async function recv_data_from_endpoint_http_or_uart(addr_serv, addr_hex, length)
             return null;
         }
     }
-    else {
+    else if(addr_serv == __UART_ADDR__) {
         const addr = parseInt(addr_hex, 16) >>> 0;
         try {
             let ret = await uart_protocol.recv_uint8_vector_from_fpga(addr, length);
@@ -26,9 +26,13 @@ async function recv_data_from_endpoint_http_or_uart(addr_serv, addr_hex, length)
             return null;
         }
     }
+    else if(addr_serv==__EMULAT0R_HIGH_LEVEL_ADDR__){
+        return get_data(addr_hex,length);
+    }
 }
 
 function comp___view_memory(options) {
+
     return {
         memory: [],
         last_memory_addr_that_user_sent_to_get_memory: 0,
@@ -41,6 +45,7 @@ function comp___view_memory(options) {
         display_format: "hexadecimal__format___little_endian",
         amount_to_read: "",
         addr_of_the_memory_to_watch: "",
+        addr_serv:options.addr_serv,
         format_memory(highlight_pos) {
             var cells = [];
             var word_32bits_hexa = ""
@@ -94,7 +99,7 @@ function comp___view_memory(options) {
                 var total_to_req = 0;
                 if ((this.amount_to_read - total_recv) > 64) total_to_req = 64;
                 else total_to_req = this.amount_to_read - total_recv;
-                const res = await recv_data_from_endpoint_http_or_uart(addr_serv, initial_addr, (total_to_req * 4));
+                const res = await recv_data_from_endpoint_http_or_uart(this.addr_serv, initial_addr, (total_to_req * 4));
                 total_recv = total_to_req + total_recv;
                 const bytes = res;
 

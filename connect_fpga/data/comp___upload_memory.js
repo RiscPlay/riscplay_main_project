@@ -187,7 +187,7 @@ function comp___upload_memory(options) {
             this.data_total_words = data.length;
             try {
                 this.error = false;
-                await sendUINT32ArrayToSDRAM(data, start_addr = addr, (n) => { this.data_words_sent = n });
+                await sendUINT32ArrayToSDRAM(this.addr_serv,data, start_addr = addr, (n) => { this.data_words_sent = n });
                 this.error = false;
             }
             catch (e) {
@@ -239,7 +239,7 @@ function comp___upload_memory(options) {
 
             if (stop_processor_while_upload_data) {
                 try {
-                    await enable_or_stop_processor(FUNCTION__ENABLE_OR_STOP_PROCESSOR___STOP_PROCESSOR);
+                    await enable_or_stop_processor(this.addr_serv,FUNCTION__ENABLE_OR_STOP_PROCESSOR___STOP_PROCESSOR);
                 }
                 catch (e) {
                     this.error_msg = e.message;
@@ -257,7 +257,7 @@ function comp___upload_memory(options) {
 
             for (let i = 0; i < chuncks.length; i++) {
                 var addr_hex = toHex32(addr + (i * 64));
-                response = await send_data_to_endpoint_http_or_websocket_or_uart(addr_serv, addr_hex, chuncks[i]);
+                response = await send_data_to_endpoint_http_or_websocket_or_uart(this.addr_serv, addr_hex, chuncks[i]);
                 var code = response.status;
                 if (code != 200) {
                     this.error_msg = "Code " + response.code + " returned from endpoint: " + this.addr_serv + "/send_data, the expected is 200";
@@ -271,7 +271,7 @@ function comp___upload_memory(options) {
             this.data_words_sent = String(Math.round(dataToSend__HexFormat.length / 8));
             if (stop_processor_while_upload_data) {
                 try {
-                    await enable_or_stop_processor(FUNCTION__ENABLE_OR_STOP_PROCESSOR___ENABLE_PROCESSOR);
+                    await enable_or_stop_processor(this.addr_serv,FUNCTION__ENABLE_OR_STOP_PROCESSOR___ENABLE_PROCESSOR);
                 }
                 catch (e) {
                     this.error_msg = e.message;

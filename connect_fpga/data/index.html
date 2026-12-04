@@ -5,76 +5,180 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ESP32 HEX API</title>
+  <script src="https://riscplay-artefacts-09b85f.gitlab.io/devkit_util/ace/ace.js"></script>
+  <script src="https://riscplay-artefacts-09b85f.gitlab.io/devkit_util/alpinejs_sort.min.js"></script>
+  <script src="https://riscplay-artefacts-09b85f.gitlab.io/devkit_util/alpinejs.js" defer></script>
+    <script src="https://riscplay-artefacts-09b85f.gitlab.io/devkit_util/fflate.min.js" defer></script>
 
-  <script src="alpinejs.js" defer></script>
 
   <!-- Halfmoon CSS -->
-  <link href="halfmoon.min.css" rel="stylesheet">
+  <link href="https://riscplay-artefacts-09b85f.gitlab.io/devkit_util/halfmoon.min.css" rel="stylesheet">
 
   <!-- Halfmoon modern core theme -->
-  <link href="halfmoon.modern.css" rel="stylesheet">
-  <script src="halfmoon.min.js"></script>
-  <script src="bmplib.js"></script>
+  <link href="https://riscplay-artefacts-09b85f.gitlab.io/devkit_util/halfmoon.modern.css" rel="stylesheet">
+  <link href="audio_editor.css" rel="stylesheet">
 
-  <script src="htmx.min.js" defer></script>
+  <script src="https://riscplay-artefacts-09b85f.gitlab.io/devkit_util/halfmoon.min.js"></script>
+  <script src="https://riscplay-artefacts-09b85f.gitlab.io/devkit_util/bmplib.js"></script>
+
+  <script src="https://riscplay-artefacts-09b85f.gitlab.io/devkit_util/htmx.min.js" defer></script>
+  <script src="emulator/centisecond_count.js"></script>
+  <script src="emulator/mapper.js"></script>
+  <script src="emulator/memory_ctrl.js"></script>
+  <script src="emulator/pixel_generator.js"></script>
+  <script src="emulator/ppu.js"></script>
+  <script src="emulator/rv32im.js"></script>
+  <script src="emulator/sdram_ctrl.js"></script>
+  <script src="emulator/ps2_ctrl.js"></script>
+
+  <script src="emulator/emulator_top.js"></script>
+  <style>
+
+
+    #editor {
+        width: 100%;
+        height: 450px;
+        border: 1px solid #30363d;
+        border-top: none;
+        border-radius: 0 0 7px 7px;
+    }
+
+    #output {
+        margin-top: 15px;
+        padding: 12px;
+        min-height: 45px;
+        background: #161b22;
+        border: 1px solid #30363d;
+        border-radius: 5px;
+        font-family: monospace;
+        white-space: pre-wrap;
+    }
+    .context-menu button {
+        display: block;
+        width: 100%;
+        padding: 9px 12px;
+        border: none;
+        background: transparent;
+        color: #ddd;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .context-menu button:hover {
+        background: #444;
+    }
+
+    .context-menu button.delete {
+        color: #f48771;
+    }
+
+    .context-menu {
+        position: fixed;
+        z-index: 1000;
+        min-width: 150px;
+        background: #333;
+        border: 1px solid #555;
+        border-radius: 5px;
+        padding: 4px;
+        box-shadow: 0 4px 12px #0008;
+        max-width: 150px;
+    }
+    .nav-tabs .active{
+        background-color: var(--bs-border-color-dark);
+        border-top-left-radius: 8px;
+        border-top-right-radius: 8px;
+        
+    }
+    .nav-tabs .nav-item{
+        border: 1px;
+        border: 1px solid var(--bs-border-color);
+        border-top-left-radius: 8px;
+        border-top-right-radius: 8px;
+    }
+  </style>
 </head>
 
-<body x-data="App()">
+<body x-data="App()" style="width:95%;">
+  <div style="position: fixed;z-index: 9999;    min-width: 100%;" hx-get="menu.html"  hx-trigger="load">
 
-  <div class="page-wrapper">
-    <div class="container px-3 px-sm-4 px-xl-5">
-      <div class="row">
-        <div class="col py-3 py-sm-4">
-          <h1>Control PlayRisc Processor</h1>
-        </div>
-      </div>
-      <div class="row">
-        <div class="col" x-data="comp___upload_memory(
-            {
-              addr_serv: this.addr_serv, 
-              addr_mem:toHex32(0x20000000),
-              label: 'Upload Program',
-              type: COMP___UPLOAD_MEMORY__IS_FILE,
-              block_input_value: true
-            })" hx-get="comp___upload_memory.html" hx-trigger="load">
-        </div>
-      </div>
-      <div class="row py-5">
-        <div class="col" hx-get="comp___view_memory.html" hx-trigger="load">
-        </div>
-      </div>
-      <div class="row py-2">
-        <div class="col" hx-get="edit_sdram.html" hx-trigger="load">
-        </div>
-      </div>
-      <div class="row py-2">
-        <div class="col" x-data="comp___upload_memory(
-            {
-              addr_serv: this.addr_serv, 
-              label: 'Upload Sprite',
-              type: COMP___UPLOAD_MEMORY__IS_SPRITE
-            })" hx-get="comp___upload_memory.html" hx-trigger="load">
-        </div>
-      </div>
-<button onclick="connect_to_uart()">Connect UART</button>
-      <div class="row py-2">
-        <div class="col" x-data="comp___make_program(
-            {
-              addr_serv: this.addr_serv
-            }
-        )" hx-get="comp___make_program.html" hx-trigger="load">
-        </div>
-      </div>
-      <div class="row py-1">
-        <div class="col" hx-get="comp___manual_clk.html" hx-trigger="load"></div>
-      </div>
+  </div>
+  <div class="page-wrapper" style="padding-top: 5em;">
+    <div class="row">
+     
     </div>
+    <div class="row ">
+      <template x-if="selected___control_processor___in_menu">
+        <div class="container px-3 px-sm-4 px-xl-5">
+          <div class="col-8 d-lg-none">
+
+            <h1>Control Processor</h1>
+          </div>
+          <div class="col " hx-get="control_processor.html" x-init="$nextTick(() => htmx.process($el))" hx-trigger="load once"></div>
+        </div>
+
+      </template>
+      <template x-if="selected___make_game_data___in_menu">
+        <div class="container px-3 px-sm-4 px-xl-5">
+            <div class="col-8 d-lg-none">
+              <h1>Make game data</h1>
+            </div>
+            <div class="col" x-data="comp___make_game_data(
+                  {
+                    addr_serv: this.addr_serv
+                  }
+                )" hx-get="comp___make_game_data.html" x-init="$nextTick(() => htmx.process($el))" hx-trigger="load">
+            </div>
+          </div>
+        </div>
+      </template>
+      <template x-if="selected___emulator_high_level___in_menu">
+        <div class="container px-3 px-sm-4 px-xl-5">
+            <div class="col-8 d-lg-none">
+              <h1>Emulator high level</h1>
+            </div>
+          <div class="col" hx-get="emulator_high_level.html" x-init="$nextTick(() => htmx.process($el))" hx-trigger="load">
+          </div>
+        </div>
+      </template>
+      <!--------------
+      <template x-if="selected___audio_editor___in_menu">
+        <div class="container px-3 px-sm-4 px-xl-5">
+            <div class="col-8 d-lg-none">
+              <h1>Audio editor</h1>
+            </div>
+          <div class="col" hx-get="audio_editor.html" x-init="$nextTick(() => htmx.process($el))" hx-trigger="load">
+          </div>
+        </div>
+       </template>
+      -->
+    </div>
+
   </div>
   <script src="uart.js"></script>
 
   <script>
+    var emulationHighLevelApi=emulator_top();
+
+  function onEmulatorHighLevelRendered() {
+    const canvas = document.getElementById("game_canvas");
+      if (!canvas) return;
+
+      emulationHighLevelApi.set_html_canvas(canvas)
+      emulationHighLevelApi.set_html_canvas(canvas)
+
+    }
+
+    document.addEventListener("htmx:afterSettle", (evt) => {
+      const el = evt.target; // é o elemento que tem o hx-get (o "container" que foi trocado)
+      if (el && el.getAttribute && el.getAttribute("hx-get") === "emulator_high_level.html") {
+        requestAnimationFrame(() => onEmulatorHighLevelRendered());
+      }
+    });
+
     var addr_serv = '';
     var use_websocket=true;
+    const __EMULAT0R_HIGH_LEVEL_ADDR__ = "__EMULATOR_HIGH_LEVLEL//"
+
     const ws = new WebSocket("ws://" + location.host + "/ws");
     function toHex32(value) {
       return (value >>> 0).toString(16).padStart(8, "0");
@@ -168,7 +272,7 @@
       // Convert each to signed 8-bit
       return bytes.map(b => (b & 0x80) ? formatSignedFixed8bits(b - 0x100) : formatSignedFixed8bits(b));
     }
-    async function send_64_words_32bits_to_sdram_buffer(data) {
+    async function send_64_words_32bits_to_sdram_buffer(addr_serv,data) {
       var addr_hex_to_set_buffer = toHex32((1 << 28) + (1 << 22) + (0x101 << 13)); //0b11000000010000000000000
       var addr_hex_to_set_buffer_hex32 = toHex32(addr_hex_to_set_buffer);
       var data_to_send = ""
@@ -185,7 +289,7 @@
         return Erro("Error to connect to endpoint: " + addr_serv + "/send_data");
       }
     }
-    async function send_buffer_to_sdram(length, addr_sdram) {
+    async function send_buffer_to_sdram(addr_serv,length, addr_sdram) {
       var op_write = 1;
       var data_len = length;
       var data_to_send = toHex32((addr_sdram << 9) + (data_len << 2) + op_write);
@@ -201,13 +305,13 @@
       }
     }
 
-    async function sendUINT32ArrayToSDRAM(uint32_array_to_send, start_addr = 0, progress_monitor_function = null) {
+    async function sendUINT32ArrayToSDRAM(addr_serv,uint32_array_to_send, start_addr = 0, progress_monitor_function = null) {
       var n_data_sent = 0;
       for (let i = 0; i < uint32_array_to_send.length; i = i + 64) {
 
         var data_to_send = uint32_array_to_send.slice(i, i + 64)
-        await send_64_words_32bits_to_sdram_buffer(data_to_send);
-        await send_buffer_to_sdram(data_to_send.length, start_addr + i);
+        await send_64_words_32bits_to_sdram_buffer(addr_serv,data_to_send);
+        await send_buffer_to_sdram(addr_serv,data_to_send.length, start_addr + i);
         n_data_sent = n_data_sent + data_to_send.length;
         if (progress_monitor_function != null)
           progress_monitor_function(n_data_sent);
@@ -216,7 +320,7 @@
     }
     const FUNCTION__ENABLE_OR_STOP_PROCESSOR___STOP_PROCESSOR = true;
     const FUNCTION__ENABLE_OR_STOP_PROCESSOR___ENABLE_PROCESSOR = false;
-    async function enable_or_stop_processor_using_http_endpoint(stop_processor){
+    async function enable_or_stop_processor_using_http_endpoint(addr_serv,stop_processor){
         let endpoint = "/stop_processor";
         if (stop_processor == false) {
           endpoint = "/enable_processor"
@@ -235,21 +339,29 @@
         }
         return true;
     }
-    async function enable_or_stop_processor_using_uart(stop_processor){
+    async function enable_or_stop_processor_using_uart(addr_serv,stop_processor){
       let body = new Uint8Array(4);
 
       body[0] = 0;
       body[1] = 0;
       body[2] = 0;
       body[3] = (!stop_processor) ? 1 : 0;
-      return  await uart_protocol.send_uint8_vector_to_fpga(0x100, body, body.length);
+      return  await uart_protocol.send_uint8_vector_to_fpga("100", body, body.length);
     }
-    async function enable_or_stop_processor(stop_processor) {
-      if (addr_serv!=__UART_ADDR__) {
-        return await enable_or_stop_processor_using_http_endpoint(stop_processor);
+    async function enable_or_stop_processor_of_high_level_emulation(addr_serv,stop_processor) {
+      let data=(!stop_processor) ? 1 : 0;
+      let data_to_send = data.toString(16).padStart(8, "0");
+      await send_data_to_endpoint_http_or_websocket_or_uart(addr_serv, "100", data_to_send);
+    }
+    async function enable_or_stop_processor(addr_serv,stop_processor) {
+      if (addr_serv!=__UART_ADDR__ && addr_serv!=__EMULAT0R_HIGH_LEVEL_ADDR__) {
+        return await enable_or_stop_processor_using_http_endpoint(addr_serv,stop_processor);
       }
-      else {
-        return await enable_or_stop_processor_using_uart(stop_processor);
+      else if(addr_serv==__UART_ADDR__) {
+        return await enable_or_stop_processor_using_uart(addr_serv,stop_processor);
+      }
+      else if(addr_serv==__EMULAT0R_HIGH_LEVEL_ADDR__){
+        return await enable_or_stop_processor_of_high_level_emulation(addr_serv,stop_processor);
       }
     }
     function hexToUint8Array(hex) {
@@ -292,7 +404,7 @@
         });
     }
     async function send_data_to_endpoint_http_or_websocket_or_uart(addr_serv, addr_hex, data_hex) {
-      if (addr_serv !== __UART_ADDR__) {
+      if (addr_serv !== __UART_ADDR__ && addr_serv!=__EMULAT0R_HIGH_LEVEL_ADDR__) {
         if(use_websocket==false)
           return await send_data_to_endpoint_http(addr_serv, addr_hex, data_hex);
         else{ 
@@ -301,7 +413,8 @@
           else return {"status": 200};
         }
       }
-      else {
+      
+      else if (addr_serv == __UART_ADDR__) {
         const addr = parseInt(addr_hex, 16) >>> 0;
         const data = hexToUint8Array(data_hex);
         try {
@@ -317,15 +430,56 @@
           return { "status": 400 };
         }
       }
+      else if(addr_serv==__EMULAT0R_HIGH_LEVEL_ADDR__){
+        try {
+          emulationHighLevelApi.send_data(addr_hex,data_hex);
+          return { "status": 200 };
+        }
+        catch{
+          return { "status": 400 };
+        }
+      }
     }
     function App() {
       return {
+        addr_serv:addr_serv,
         error: false,
         error_msg: "",
         sdram_buffer_write: new Array(64).fill(0),
+        selected___make_game_data___in_menu:false,
+        selected___control_processor___in_menu:false,
+        selected___emulator_high_level___in_menu:true,
+        selected___audio_editor___in_menu: false,
 
-
-
+        show_uart(){
+          return addr_serv==__UART_ADDR__;
+        },
+        activate_menu_item(menu_item){
+          if(menu_item=='make_game_data'){
+            this.selected___make_game_data___in_menu=true;
+            this.selected___control_processor___in_menu=false;
+            this.selected___emulator_high_level___in_menu=false;
+            this.selected___audio_editor___in_menu=false;
+          }
+          if(menu_item=='control_processor'){
+            this.selected___make_game_data___in_menu=false;
+            this.selected___control_processor___in_menu=true;
+            this.selected___emulator_high_level___in_menu=false;
+            this.selected___audio_editor___in_menu=false;
+          }
+          if(menu_item=='emulator_high_level'){
+            this.selected___make_game_data___in_menu=false;
+            this.selected___control_processor___in_menu=false;
+            this.selected___emulator_high_level___in_menu=true;
+            this.selected___audio_editor___in_menu=false;
+          }
+        if(menu_item=='audio_editor'){
+            this.selected___make_game_data___in_menu=false;
+            this.selected___control_processor___in_menu=false;
+            this.selected___emulator_high_level___in_menu=false;
+            this.selected___audio_editor___in_menu=true;
+          }
+        },
         async sendBuffer(sdram_addr_to_write_buffer) {
           var addr_sdram = parseInt(sdram_addr_to_write_buffer, 16);
           var sdram_buffer_write_int = new Uint32Array(this.sdram_buffer_write.length);
@@ -333,8 +487,8 @@
             sdram_buffer_write_int[i] = parseInt(this.sdram_buffer_write[i], 16);
           }
           try {
-            await send_64_words_32bits_to_sdram_buffer(sdram_buffer_write_int);
-            await send_buffer_to_sdram(this.sdram_buffer_write.length, addr_sdram);
+            await send_64_words_32bits_to_sdram_buffer(this.addr_serv,sdram_buffer_write_int);
+            await send_buffer_to_sdram(this.addr_serv,this.sdram_buffer_write.length, addr_sdram);
           }
           catch (e) {
             this.error = true;
@@ -349,7 +503,7 @@
           var data_to_send = toHex32((addr_sdram << 9) + (data_len << 2) + op_read);
           var addr_hex_to_set_buffer = toHex32((1 << 28) + (1 << 22) + (1 << 21));
           try {
-            var response = await send_data_to_endpoint_http_or_websocket_or_uart(addr_serv, addr_hex_to_set_buffer, data_to_send);
+            var response = await send_data_to_endpoint_http_or_websocket_or_uart(this.addr_serv, addr_hex_to_set_buffer, data_to_send);
           } catch {
             this.error = true;
             return;
@@ -358,14 +512,19 @@
       }
     }
   </script>
-  <script src="comp___make_program.js"></script>
+  <script src="comp___make_game_data.js"></script>
   <script src="comp___view_memory.js"></script>
   <script src="comp___input_field_hexa.js"></script>
   <script src="comp___upload_memory.js"></script>
   <script src="comp___manual_clk.js"></script>
-  <script src="comp___view_memory.js"></script>
+  <script src="comp___ide.js"></script>
+  <script src="comp___ide_tab.js"></script>
+
+  <script src="emulator_high_level.js"></script>
+  <script src="audio_editor.js"></script>
 
   <script src="bootstrap.bundle.min.js"></script>
+
 </body>
 
 </html>

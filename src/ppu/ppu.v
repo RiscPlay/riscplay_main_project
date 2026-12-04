@@ -49,30 +49,29 @@ fifo_cmd_ppu fifo_cmd_ppu__01(
 
 integer i2;
 
-wire [7:0] out_from_sprite_buffer;
+wire  [7:0] out_from_sprite_buffer;
 reg        sprite_buffer_wre;
-reg [7:0]  input_to_sprite_buffer;
-reg [13:0] addr_to_sprite_buffer;
+reg  [7:0]  input_to_sprite_buffer;
+reg  [13:0] addr_to_sprite_buffer;
 
-
+wire [31:0] word_to_write_in___sprite_buffer__ins=dout_sdram_manager__pixel_ppu;
+reg  [3:0] mask__to_write_____word_to_write_in___sprite_buffer__ins;
+reg        wre_to_write_____word_to_write_in___sprite_buffer__ins;
 `ifndef            __RTL_SIMULATION__
-    Gowin_DPB__Sprite_BUFFER Gowin_DPB__Sprite_BUFFER__ins(
-            .clka(clk), //input clka
-            .ada(addr_to_sprite_buffer), //input [13:0] ada
-            .dina(input_to_sprite_buffer), //input [7:0] dina
-            .douta(out_from_sprite_buffer), //output [7:0] douta
-            .wrea(sprite_buffer_wre), //input wrea
-            .clkb(clk), //input clkb
-            .adb(addr_to_sprite_buffer__cpu), //input [13:0] adb
-            .dinb(input_to_sprite_buffer__cpu), //input [7:0] dinb
-            .wreb(sprite_buffer_wre__cpu), //input wreb
-            .doutb(out_from_sprite_buffer__cpu),
-            .ocea(1'b1), //input ocea
-            .cea(1'b1), //input cea
-            .reseta(1'b0), //input reseta
-            .oceb(1'b1), //input oceb
-            .ceb(1'b1), //input ceb
-            .resetb(1'b0) //input resetb
+    sprite_buffer sprite_buffer__ins(
+            .clk(clk), //input clka
+            .addr_a(addr_to_sprite_buffer), //input [13:0] ada
+            .din_a(input_to_sprite_buffer), //input [7:0] dina
+            .dout_a(out_from_sprite_buffer), //output [7:0] douta
+            .wre_a(sprite_buffer_wre), //input wrea
+            .addr_b(addr_to_sprite_buffer__cpu), //input [13:0] adb
+            .din_b(input_to_sprite_buffer__cpu), //input [7:0] dinb
+            .wre_b(sprite_buffer_wre__cpu), //input wreb
+            .dout_b(out_from_sprite_buffer__cpu),
+            .din_32(word_to_write_in___sprite_buffer__ins),
+            .addr_32(addr_to_sprite_buffer[13:2]),
+            .mask_32(mask__to_write_____word_to_write_in___sprite_buffer__ins),
+            .wre_32(wre_to_write_____word_to_write_in___sprite_buffer__ins)
     );
 `else
     Simulation_DPB__Sprite_BUFFER Simulation_DPB__Sprite_BUFFER___ins(
@@ -194,7 +193,7 @@ localparam CMD_TYPE__CLEAN_FRAME_BUFFER = 4'h3;
 localparam CMD_TYPE__CLEAN_COLISION_STACK=4'h4;
 localparam CMD_TYPE__NONE=4'h5;
 
-reg [7:0]  pointer_to_write_in_pallet;
+reg [8:0]  pointer_to_write_in_pallet;
 reg [6:0]  pointer_to_write_in_sdram;
 reg [19:0] n_pixel_wrote_in_sdram;
 reg [19:0] n_pixel_send_to_write_in_sdram;
@@ -207,6 +206,10 @@ reg [20:0] addr_sdram_to_start_current_line;
 
 
 reg [15:0] n_bytes_stored_in_sprite_buffer;
+reg [15:0] n_bytes_stored_in_sprite_buffer_plus1;
+reg [15:0] n_bytes_stored_in_sprite_buffer_plus2;
+reg [15:0] n_bytes_stored_in_sprite_buffer_plus3;
+
 reg [15:0] n_pixels_stored_in_sdram;
 reg [1:0]  pointer_get_byte_from__dout_sdram;
 reg collision_happened;
@@ -214,11 +217,6 @@ reg [7:0] n_pixels_written_to_frame_buffer_line;
 reg [20:0] last_n_pixels_written_to_sdram;
 reg [15:0] length_sprite_buffer__latch;
 
-
-wire [7:0] render_pixels_remaining_in_line =
-    {1'b0, current_sprite_width} - n_pixels_written_to_frame_buffer_line;
-wire [6:0] render_read_burst_len =
-    (render_pixels_remaining_in_line > 8'd64) ? 7'd64 : render_pixels_remaining_in_line[6:0];
 
 
 reg [4:0] coll_bit1_pos_rendering;
@@ -229,6 +227,9 @@ reg [4:0] coll_bit2_pos_rendered;
 
 reg collision_in_transp_sprite_rendering;
 reg collision_in_transp_sprite_rendered;
+reg [6:0] render_read_burst_len;
+reg [1:0] next_op_cmd_to_read_sdram;
+reg defined_new_addr_to_read_in_sdram;
 always @(posedge clk) begin
     if(!rst_n) begin
         `ifndef            __RTL_SIMULATION__
@@ -242,15 +243,20 @@ always @(posedge clk) begin
         addr_sdram<=21'h0;
         n_bytes_stored_in_sprite_buffer<=16'h0000;
         addr_to_sprite_buffer<=14'h0;
-        pointer_get_byte_from__dout_sdram<=2'b00;
         sprite_buffer_wre<=1'b0;
         collision_happened<=1'b0;
         length_sprite_buffer__latch<=16'h0;
+        next_op_cmd_to_read_sdram<=2'b00;
+        debug_signal<=32'hf;
+        wre_to_write_____word_to_write_in___sprite_buffer__ins<=1'b0;
+        mask__to_write_____word_to_write_in___sprite_buffer__ins<=4'b0000;
     end
     else begin
         case(state)
             default: state<=STATE_IDLE_P0;
             STATE_IDLE_P0: begin
+                next_op_cmd_to_read_sdram<=2'b00;
+                wre_sdram_manager__pixel_ppu<=1'b0;
                 if(sync__state==1'b0) begin
                     pop_signal<=1'b1;
                 end
@@ -262,12 +268,24 @@ always @(posedge clk) begin
             end
             STATE_IDLE_P1: begin
                 if(processing_pop==1'b0) begin
+                    if(cmd_type== CMD_TYPE__DATA_FROM_SDRAM_TO_BUFFER  || cmd_type==CMD_TYPE__DATA_FROM_SDRAM_TO_PALLET) begin
+                        din_sdram_manager__pixel_ppu <= {2'b00, addr_sdram_to_start, 7'b1000000, next_op_cmd_to_read_sdram};
+                        addr_sdram_manager__pixel_ppu<= 22'b1000000000000000000000;
+                        wre_sdram_manager__pixel_ppu<=1'b1;
+                        next_op_cmd_to_read_sdram[1]<=!next_op_cmd_to_read_sdram[1];
+                        defined_new_addr_to_read_in_sdram<=1'b0;
+                    end
                     case (cmd_type)
                         CMD_TYPE__DATA_FROM_SDRAM_TO_BUFFER: begin
                             state<=STATE_SDRAM_TO_BUFFER_P0;
                             addr_sdram<=addr_sdram_to_start;
                             addr_to_sprite_buffer<=start_addr_of_sprite_buffer;
                             n_bytes_stored_in_sprite_buffer<=16'h0000;
+                            n_bytes_stored_in_sprite_buffer_plus1<=16'h0001;
+                            n_bytes_stored_in_sprite_buffer_plus2<=16'h0002;
+                            n_bytes_stored_in_sprite_buffer_plus3<=16'h0003;
+                            length_sprite_buffer__latch<=length_sprite_buffer;
+
                         end
                         CMD_TYPE__RENDER_SPRITE: begin
                             state<=STATE_RENDER_SPRITE_TO_SDRAM_P0;
@@ -283,15 +301,27 @@ always @(posedge clk) begin
                             else begin
                                 addr_to_sprite_buffer<=14'h0;
                             end
+
+
                             addr_sdram_to_start_current_line<=addr_sdram_to_start;
                             n_pixels_stored_in_sdram<=16'h0000;
                             n_pixels_written_to_frame_buffer_line<=8'h00;
+                            if(current_sprite_width>7'd64)
+                                din_sdram_manager__pixel_ppu <= {2'b00, addr_sdram_to_start, 7'd64, next_op_cmd_to_read_sdram};
+                            else 
+                                din_sdram_manager__pixel_ppu <= {2'b00, addr_sdram_to_start, current_sprite_width, next_op_cmd_to_read_sdram};
                             
+                            addr_sdram_manager__pixel_ppu<= 22'b1000000000000000000000;
+                            wre_sdram_manager__pixel_ppu<=1'b1;
+                            pointer_to_get_data_from_sdram<=22'h0;
+                            defined_new_addr_to_read_in_sdram<=1'b0;
                         end
                         CMD_TYPE__DATA_FROM_SDRAM_TO_PALLET: begin
                             state<=STATE_SDRAM_TO_PALLET_P0;
-                            pointer_to_write_in_pallet<=8'h0;
+                            pointer_to_write_in_pallet<=9'h0;
                             addr_sdram<=addr_sdram_to_start;
+
+
                         end
                         CMD_TYPE__CLEAN_FRAME_BUFFER: begin
                             state<=STATE_CLEAN_FB_P0;
@@ -357,101 +387,147 @@ always @(posedge clk) begin
                 end
             end
             STATE_SDRAM_TO_BUFFER_P0: begin
-                length_sprite_buffer__latch<=length_sprite_buffer;
-                din_sdram_manager__pixel_ppu <= {2'b00, addr_sdram, 7'b1000000, 2'b00};
-                addr_sdram_manager__pixel_ppu<= 22'b1000000000000000000000;
-                wre_sdram_manager__pixel_ppu<=1'b1;
-                state<=STATE_SDRAM_TO_BUFFER_P1;
-            end
-
-            STATE_SDRAM_TO_BUFFER_P1: begin
-                 if(sync__state && time_that_stage_hold>8'h01) begin
+                if(sync__state==1'b0 && state_prev==STATE_IDLE_P1) begin
+                    defined_new_addr_to_read_in_sdram<=1'b1;
+                end
+                if(sync__state==1'b1 && defined_new_addr_to_read_in_sdram && sdram_manager_is_processing_request_from__pixel_ppu) begin
                     wre_sdram_manager__pixel_ppu<=1'b0;
                 end
-                if(sync__state && time_that_stage_hold> 8'h08) begin
-                    if(sdram_manager_is_processing_request_from__pixel_ppu==1'b0) begin
-                        state<=STATE_SDRAM_TO_BUFFER_P2;
-                        pointer_to_get_data_from_sdram<=22'h0;
+                if(wre_sdram_manager__pixel_ppu==1'b0 && sdram_manager_is_processing_request_from__pixel_ppu==1'b0) begin
+                    if((n_bytes_stored_in_sprite_buffer+16'h0100)<length_sprite_buffer__latch) begin
+                        din_sdram_manager__pixel_ppu <= {2'b00, addr_sdram+21'd64, 7'b1000000, next_op_cmd_to_read_sdram};
+                        addr_sdram_manager__pixel_ppu<= 22'b1000000000000000000000;
+                        wre_sdram_manager__pixel_ppu<=1'b1;
                     end
+                    state<=STATE_SDRAM_TO_BUFFER_P2;
+                    defined_new_addr_to_read_in_sdram<=1'b0;
+                
+                    pointer_to_get_data_from_sdram<=22'h0;
                 end
             end
             STATE_SDRAM_TO_BUFFER_P2: begin
-                addr_sdram_manager__pixel_ppu<=pointer_to_get_data_from_sdram;
+                if(sdram_manager_is_processing_request_from__pixel_ppu) 
+                    wre_sdram_manager__pixel_ppu<=1'b0;
+                addr_sdram_manager__pixel_ppu[21]<=1'b0;
+                addr_sdram_manager__pixel_ppu[6:0]<=pointer_to_get_data_from_sdram[6:0];
+                addr_sdram_manager__pixel_ppu[7]<=!next_op_cmd_to_read_sdram[1];
                 pointer_to_get_data_from_sdram<=pointer_to_get_data_from_sdram+22'h1;
                 if(pointer_to_get_data_from_sdram[6:0]==7'b1000000) begin
-                    state<=STATE_SDRAM_TO_BUFFER_P0; 
+                    state<=STATE_SDRAM_TO_BUFFER_P0;
+                    next_op_cmd_to_read_sdram[1]<=!next_op_cmd_to_read_sdram[1]; 
                     addr_sdram<=addr_sdram+21'd64;
                 end
                 else begin 
                     state<=STATE_SDRAM_TO_BUFFER_P3;
+                    mask__to_write_____word_to_write_in___sprite_buffer__ins<=4'b0000;
                 end
-                pointer_get_byte_from__dout_sdram<=2'b00;
             end
             STATE_SDRAM_TO_BUFFER_P3: begin
+                if(sdram_manager_is_processing_request_from__pixel_ppu) 
+                    wre_sdram_manager__pixel_ppu<=1'b0; 
                 
-                if(pointer_get_byte_from__dout_sdram==2'b11)
-                    input_to_sprite_buffer<=dout_sdram_manager__pixel_ppu[7:0];
-                else if(pointer_get_byte_from__dout_sdram==2'b10)  
-                    input_to_sprite_buffer<=dout_sdram_manager__pixel_ppu[15:8];
-                else if(pointer_get_byte_from__dout_sdram==2'b01)  
-                    input_to_sprite_buffer<=dout_sdram_manager__pixel_ppu[23:16];
-                else
-                    input_to_sprite_buffer<=dout_sdram_manager__pixel_ppu[31:24];
-                
-                if(sync__state && time_that_stage_hold>8'h03) begin    
-                    pointer_get_byte_from__dout_sdram<=pointer_get_byte_from__dout_sdram+2'b01;
-                    sprite_buffer_wre<=1'b1;
-                    n_bytes_stored_in_sprite_buffer<=n_bytes_stored_in_sprite_buffer+16'h1;
+                mask__to_write_____word_to_write_in___sprite_buffer__ins[0]<=1'b1;
+                if(n_bytes_stored_in_sprite_buffer_plus1<length_sprite_buffer__latch)
+                    mask__to_write_____word_to_write_in___sprite_buffer__ins[1]<=1'b1;
+                if(n_bytes_stored_in_sprite_buffer_plus2<length_sprite_buffer__latch)
+                    mask__to_write_____word_to_write_in___sprite_buffer__ins[2]<=1'b1;
+                if(n_bytes_stored_in_sprite_buffer_plus3<length_sprite_buffer__latch)
+                    mask__to_write_____word_to_write_in___sprite_buffer__ins[3]<=1'b1;  
+                if(sync__state && time_that_stage_hold==8'h02) begin    
+                    wre_to_write_____word_to_write_in___sprite_buffer__ins<=1'b1;
                     state<=STATE_SDRAM_TO_BUFFER_P4;
                 end
+            
             end
             STATE_SDRAM_TO_BUFFER_P4: begin
-                if(sync__state && time_that_stage_hold>8'h03) begin    
+                if(sdram_manager_is_processing_request_from__pixel_ppu) 
+                    wre_sdram_manager__pixel_ppu<=1'b0;
+                if(sync__state==1'b0) begin
+                    n_bytes_stored_in_sprite_buffer<=n_bytes_stored_in_sprite_buffer+16'h4;
+                    n_bytes_stored_in_sprite_buffer_plus1<=n_bytes_stored_in_sprite_buffer_plus1+16'h4;
+                    n_bytes_stored_in_sprite_buffer_plus2<=n_bytes_stored_in_sprite_buffer_plus2+16'h4;
+                    n_bytes_stored_in_sprite_buffer_plus3<=n_bytes_stored_in_sprite_buffer_plus3+16'h4;
+                end
+                if(sync__state && time_that_stage_hold==8'h01) begin    
                     sprite_buffer_wre<=1'b0;
-
-                    addr_to_sprite_buffer<=addr_to_sprite_buffer+14'h1;
-                    if(n_bytes_stored_in_sprite_buffer==length_sprite_buffer__latch) begin
+                    wre_to_write_____word_to_write_in___sprite_buffer__ins<=1'b0; 
+                    addr_to_sprite_buffer<=addr_to_sprite_buffer+14'h4;
+                    mask__to_write_____word_to_write_in___sprite_buffer__ins<=4'b0000;
+                    if(n_bytes_stored_in_sprite_buffer>=length_sprite_buffer__latch) begin
                         state<=STATE_IDLE_P0;
                     end
-                    else if(pointer_get_byte_from__dout_sdram==2'b00) begin
-                        state<=STATE_SDRAM_TO_BUFFER_P2;
-                    end
                     else begin
-                        state<=STATE_SDRAM_TO_BUFFER_P3;
+                        state<=STATE_SDRAM_TO_BUFFER_P2;
                     end
                 end
             end
             STATE_RENDER_SPRITE_TO_SDRAM_P0: begin
-                addr_sdram_prev<=addr_sdram;
-                din_sdram_manager__pixel_ppu <= {2'b00, addr_sdram, render_read_burst_len, 2'b00};
-                addr_sdram_manager__pixel_ppu<= 22'b1000000000000000000000;
-                wre_sdram_manager__pixel_ppu<=1'b1;
-                state<=STATE_RENDER_SPRITE_TO_SDRAM_P1;
-            end
-            STATE_RENDER_SPRITE_TO_SDRAM_P1: begin
-                if(sync__state && time_that_stage_hold>8'h01) begin
-                    wre_sdram_manager__pixel_ppu<=1'b0;
+                if(sync__state==1'b0 && state_prev!=STATE_IDLE_P1  && n_pixels_written_to_frame_buffer_line>={1'b0,current_sprite_width}) begin
+                    posix_in_screen <= inittial__posix_in_screen;
+                    posiy_in_screen <= posiy_in_screen + 9'sd1;
                 end
-                if(sync__state && time_that_stage_hold> 8'h09) begin
-                    if(sdram_manager_is_processing_request_from__pixel_ppu==1'b0) begin
+                if(sync__state==1'b0) begin
+                    next_op_cmd_to_read_sdram[1]<=!next_op_cmd_to_read_sdram[1];
+                    defined_new_addr_to_read_in_sdram<=1'b0;
+                    addr_sdram_prev<=addr_sdram;
+                end
+                if(sync__state==1'b1  && sdram_manager_is_processing_request_from__pixel_ppu==1'b1 && defined_new_addr_to_read_in_sdram==1'b0) begin
+                    wre_sdram_manager__pixel_ppu<=1'b0;
+                    if((n_pixels_written_to_frame_buffer_line+8'd64)>={1'b0,current_sprite_width}) begin
+                        `ifndef __LOW_RESOLUTION__
+                        addr_sdram<=addr_sdram_to_start_current_line+21'd640;
+                        addr_sdram_to_start_current_line<=addr_sdram_to_start_current_line+21'd640;
+                        `else 
+                        addr_sdram<=addr_sdram_to_start_current_line+21'd320;
+                        addr_sdram_to_start_current_line<=addr_sdram_to_start_current_line+21'd320;
+                        `endif
+                        if(current_sprite_width<7'd64) 
+                            render_read_burst_len<=current_sprite_width;
+                        else
+                            render_read_burst_len<=7'd64;
+                        n_pixels_written_to_frame_buffer_line<=8'h00;
+                        debug_signal<=debug_signal+32'h1;
+
+                    end
+                    else begin
+                        addr_sdram<=addr_sdram+21'd64;
+                        render_read_burst_len<=7'd64-current_sprite_width;
+
+                    end
+                    defined_new_addr_to_read_in_sdram<=1'b1;
+                end
+                else if(sync__state==1'b1 && defined_new_addr_to_read_in_sdram==1'b1 && sdram_manager_is_processing_request_from__pixel_ppu==1'b0) begin
+                    if(n_pixels_stored_in_sdram>=length_sprite_buffer__latch) begin                      
+                            state <= STATE_IDLE_P0;
+                    end
+                    else begin
+                        din_sdram_manager__pixel_ppu <= {2'b00, addr_sdram, render_read_burst_len, next_op_cmd_to_read_sdram};
+                        addr_sdram_manager__pixel_ppu<= 22'b1000000000000000000000;
+                        wre_sdram_manager__pixel_ppu<=1'b1;
                         state<=STATE_RENDER_SPRITE_TO_SDRAM_P2;
                         pointer_to_get_data_from_sdram<=22'h0;
                     end
                 end
             end
+            
             STATE_RENDER_SPRITE_TO_SDRAM_P2: begin
-                //if((pointer_to_get_data_from_sdram[6:0]+7'h3)<n_32bits_words_processed_by_current_pixel_ppu_request || sdram_manager_is_processing_request_from__pixel_ppu==1'b0) begin
-                    addr_sdram_manager__pixel_ppu<=pointer_to_get_data_from_sdram;
+                if( sync__state  && ((wre_sdram_manager__pixel_ppu==1'b1 && sdram_manager_is_processing_request_from__pixel_ppu==1'b1) ||wre_sdram_manager__pixel_ppu==1'b0)) begin
+                    wre_sdram_manager__pixel_ppu<=1'b0;
+                    addr_sdram_manager__pixel_ppu[6:0]<=pointer_to_get_data_from_sdram[6:0];
                     pointer_to_get_data_from_sdram<=pointer_to_get_data_from_sdram+22'h1;
+                    addr_sdram_manager__pixel_ppu[7]<=!next_op_cmd_to_read_sdram[1];
+                    
                     state<=STATE_RENDER_SPRITE_TO_SDRAM_P3;
                     collision_happened<=1'b0;
-                //end
+                    addr_sdram_manager__pixel_ppu[21:13]<=9'b0;
+
+                end
             end
             STATE_RENDER_SPRITE_TO_SDRAM_P3: begin
                 if(sync__state) begin
-                    addr_sdram<=addr_sdram+21'h1;
                     n_pixels_written_to_frame_buffer_line<=n_pixels_written_to_frame_buffer_line+8'h01;
                     addr_sdram_manager__pixel_ppu[21:13]<=9'b100000001;
+                    addr_sdram_manager__pixel_ppu[7]<=1'b0;
                     if(n_pixels_stored_in_sdram<length_sprite_buffer__latch && posix_in_screen>= 10'sd0 && posiy_in_screen>= 9'sd0 && posiy_in_screen<size_y_screen && posix_in_screen<size_x_screen)  begin
                         if(dout_sdram_manager__pixel_ppu[31:24]!=8'hff && dout_sdram_manager__pixel_ppu[27:24]!=sprit_id) begin
                             `ifdef ___COLISSION___ 
@@ -486,7 +562,6 @@ always @(posedge clk) begin
                 end
             end
             STATE_RENDER_SPRITE_TO_SDRAM_P4: begin
-                wre_sdram_manager__pixel_ppu<=1'b0;
                     
             
                 if(sync__state) begin 
@@ -499,7 +574,7 @@ always @(posedge clk) begin
                             addr_sdram_manager__pixel_ppu<= 22'b1000000000000000000000;
                             wre_sdram_manager__pixel_ppu<=1'b1;
                             last_n_pixels_written_to_sdram[6:0]<=pointer_to_get_data_from_sdram[6:0];
-                            state<=STATE_RENDER_SPRITE_TO_SDRAM_P5;
+                            state<=STATE_RENDER_SPRITE_TO_SDRAM_P0;
                         end
                     end
                     else begin 
@@ -541,76 +616,56 @@ always @(posedge clk) begin
                         n_pixels_stored_in_sdram<=n_pixels_stored_in_sdram+16'h0001;
                     
                     posix_in_screen<=posix_in_screen+10'sd1;
-
-                end
-            end
-            STATE_RENDER_SPRITE_TO_SDRAM_P5: begin
-                if(sync__state==1'b0) begin
-                    if(n_pixels_written_to_frame_buffer_line[6:0]==current_sprite_width) begin
-                        n_pixels_written_to_frame_buffer_line<=8'h00;
-                        `ifndef __LOW_RESOLUTION__
-                        addr_sdram<=addr_sdram_to_start_current_line+21'd640;
-                        addr_sdram_to_start_current_line<=addr_sdram_to_start_current_line+21'd640;
-                        `else 
-                        addr_sdram<=addr_sdram_to_start_current_line+21'd320;
-                        addr_sdram_to_start_current_line<=addr_sdram_to_start_current_line+21'd320;
-                        `endif
-                        posix_in_screen <= inittial__posix_in_screen;
-                        posiy_in_screen <= posiy_in_screen + 9'sd1;
-                    end
-                    else begin
-                        addr_sdram<=addr_sdram_prev+last_n_pixels_written_to_sdram;
-                    end
-
-                      
-                end
-                if(sync__state && time_that_stage_hold>8'h01) begin
                     wre_sdram_manager__pixel_ppu<=1'b0;
-                    
-                end
-                if(sync__state && time_that_stage_hold> 8'h04) begin
-                    if(sdram_manager_is_processing_request_from__pixel_ppu==1'b0) begin
-                        if(n_pixels_stored_in_sdram<length_sprite_buffer__latch)
-                            state<=STATE_RENDER_SPRITE_TO_SDRAM_P0;
-                        else begin
-                            state <= STATE_IDLE_P0;
-                        end
-                    end
+
+
                 end
             end
             STATE_SDRAM_TO_PALLET_P0: begin
-                din_sdram_manager__pixel_ppu <= {2'b00, addr_sdram, 7'b1000000, 2'b00};
-                addr_sdram_manager__pixel_ppu<= 22'b1000000000000000000000;
-                wre_sdram_manager__pixel_ppu<=1'b1;
-                state<=STATE_SDRAM_TO_PALLET_P1;
+                if(sync__state==1'b0 && state_prev==STATE_IDLE_P1) begin
+                    defined_new_addr_to_read_in_sdram<=1'b1;
+                end
+                if(sync__state==1'b1 &&  defined_new_addr_to_read_in_sdram) begin
+                    wre_sdram_manager__pixel_ppu<=1'b0;
+                    defined_new_addr_to_read_in_sdram<=1'b0;
+                end
+
+                if(wre_sdram_manager__pixel_ppu==1'b0  && sdram_manager_is_processing_request_from__pixel_ppu==1'b0) begin
+                    if((pointer_to_write_in_pallet+9'd64)< 9'd256) begin
+                        din_sdram_manager__pixel_ppu <= {2'b00, addr_sdram+21'd64, 7'b1000000, next_op_cmd_to_read_sdram};
+                        addr_sdram_manager__pixel_ppu<= 22'b1000000000000000000000;
+                        wre_sdram_manager__pixel_ppu<=1'b1;
+                    end
+                    pointer_to_get_data_from_sdram<=22'h0;
+                    state<=STATE_SDRAM_TO_PALLET_P2;
+
+                end
                 
             end
-            STATE_SDRAM_TO_PALLET_P1: begin
-                if(sync__state && time_that_stage_hold>8'h01) begin
-                    wre_sdram_manager__pixel_ppu<=1'b0;
-                end
-                if(sync__state && time_that_stage_hold> 8'h02) begin
-                    if(sdram_manager_is_processing_request_from__pixel_ppu==1'b0) begin
-                        state<=STATE_SDRAM_TO_PALLET_P2;
-                        pointer_to_get_data_from_sdram<=22'h0;
-                    end
-                end
-            end
             STATE_SDRAM_TO_PALLET_P2: begin
-                addr_sdram_manager__pixel_ppu<=pointer_to_get_data_from_sdram;
+                if(sdram_manager_is_processing_request_from__pixel_ppu) 
+                    wre_sdram_manager__pixel_ppu<=1'b0;
+
+                addr_sdram_manager__pixel_ppu[21]<=1'b0;
+                addr_sdram_manager__pixel_ppu[6:0]<=pointer_to_get_data_from_sdram[6:0];
+                addr_sdram_manager__pixel_ppu[7]<=!next_op_cmd_to_read_sdram[1];
+                                
                 pointer_to_get_data_from_sdram<=pointer_to_get_data_from_sdram+22'h1;
                 state<=STATE_SDRAM_TO_PALLET_P3;
             end
             STATE_SDRAM_TO_PALLET_P3: begin
-                if(sync__state && time_that_stage_hold> 8'h01) begin
+                if(sdram_manager_is_processing_request_from__pixel_ppu) 
+                    wre_sdram_manager__pixel_ppu<=1'b0;
+                if(sync__state) begin
                     addr_sdram<=addr_sdram+21'h1;
-                    pallet[pointer_to_write_in_pallet]<=dout_sdram_manager__pixel_ppu;
-                    pointer_to_write_in_pallet<=pointer_to_write_in_pallet+8'h01;
-                    if(pointer_to_write_in_pallet==8'hff) begin
+                    pallet[pointer_to_write_in_pallet[7:0]]<=dout_sdram_manager__pixel_ppu;
+                    pointer_to_write_in_pallet<=pointer_to_write_in_pallet+9'd1;
+                    if(pointer_to_write_in_pallet==9'd255) begin
                         state<=STATE_IDLE_P0;
                     end
                     else if(pointer_to_get_data_from_sdram[6:0]==7'b1000000 ) begin
                         state<=STATE_SDRAM_TO_PALLET_P0;
+                        next_op_cmd_to_read_sdram[1]<=!next_op_cmd_to_read_sdram[1];
                     end
                     else begin
                         state<=STATE_SDRAM_TO_PALLET_P2;

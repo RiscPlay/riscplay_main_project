@@ -25,3 +25,4 @@ halfmoon.modern.css filter=lfs diff=lfs merge=lfs -text
 *.svg filter=lfs diff=lfs merge=lfs -text
 *.fzpz filter=lfs diff=lfs merge=lfs -text
 *.fzz filter=lfs diff=lfs merge=lfs -text
+*.min.js filter=lfs diff=lfs merge=lfs -text

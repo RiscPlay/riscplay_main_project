@@ -1,6 +1,6 @@
 [General]
-ipc_version=4
 file=gowin_dpb__sprite_buffer
+ipc_version=4
 module=Gowin_DPB__Sprite_BUFFER
 target_device=gw2ar18c-000
 type=ram_dpb
@@ -9,8 +9,8 @@ version=1.0
 [Config]
 Area=true
 BYTE_SIZE=0
-DEPTH_A=16384
-DEPTH_B=16384
+DEPTH_A=4096
+DEPTH_B=4096
 LANG=0
 READ_A=0
 READ_B=0

@@ -1,0 +1,44 @@
+<div class="container px-3 px-sm-4 px-xl-5">
+
+    <template x-if="show_uart()">
+        <div class="row py-5">
+            <div class="col">
+                <button onclick="connect_to_uart()" class="btn btn-secondary">Connect UART</button>
+            </div>
+        </div>
+    </template>
+    <div class="row">
+        <div class="col" x-data="comp___upload_memory(
+            {
+              addr_serv: this.addr_serv, 
+              addr_mem:toHex32(0x20000000),
+              label: 'Upload Program',
+              type: COMP___UPLOAD_MEMORY__IS_FILE,
+              block_input_value: true
+            })" hx-get="comp___upload_memory.html" hx-trigger="load">
+        </div>
+    </div>
+    
+    <div class="row py-5">
+        <div class="col"  x-data="comp___view_memory({
+              addr_serv: this.addr_serv
+        })" hx-get="comp___view_memory.html" hx-trigger="load">
+        </div>
+    </div>
+    
+    <div class="row py-2">
+        <div class="col" hx-get="edit_sdram.html" hx-trigger="load">
+        </div>
+    </div>
+    <div class="row py-2">
+        <div class="col" x-data="comp___upload_memory(
+            {
+              addr_serv: this.addr_serv, 
+              label: 'Upload Sprite',
+              type: COMP___UPLOAD_MEMORY__IS_SPRITE
+            })" hx-get="comp___upload_memory.html" hx-trigger="load">
+        </div>
+    </div>
+
+
+</div>

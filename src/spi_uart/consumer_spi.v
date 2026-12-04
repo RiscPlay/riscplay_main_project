@@ -33,7 +33,8 @@ module consumer_spi
 
     output reg [1:0] sel___main_memory,
     output reg       spi_comm_started,
-    output wire [5:0]     leds_output
+    output wire [5:0]     leds_output,
+    output reg  [15:0]     gamepad_buttons
 
 );
 
@@ -69,7 +70,7 @@ reg cs_posedge;
 reg [4:0] state_delay;
 reg [4:0] state;
 wire sync__state_buffer=state==state_delay;
-
+reg [7:0] wait_module_wake;
 
 reg [7:0]  op;
 reg op_defined;
@@ -123,6 +124,8 @@ always @(posedge clk) begin
         spi_comm_started<=1'b0;
         state___GET_CRC_FROM_MODULE___achived<=1'b0;
         state<=STATE__RESET;
+        wait_module_wake<=8'h00;
+        gamepad_buttons<=16'h00;
     end
     else begin
         cs_prev<=cs;
@@ -142,6 +145,7 @@ always @(posedge clk) begin
             default: state<=STATE__RESET;
             STATE__RESET: begin
                 spi_comm_started<=1'b0;
+                wait_module_wake<=8'h00;
                 if(~busy_from_read_fifo & ~busy_from_write_fifo & crc_done) begin
                     op<=8'h00;
                     op_defined<=1'b0;
@@ -160,7 +164,6 @@ always @(posedge clk) begin
             STATE__IDLE:
             begin
                 if(~empty_fifo & ~busy_from_read_fifo) begin
-                    spi_comm_started<=1'b1;
                     read_fifo<=1'b1;
                     if(n_bytes_recv_from_fifo_to_define_of_op_args<4'h8) begin
                         state<=STATE__RECEIVE_OP_AND_ARGS;
@@ -326,14 +329,28 @@ always @(posedge clk) begin
                 end
             end
             STATE__CALL_MODULE: begin
-                if(op[3]==1'b0) 
-                    module_id_sel<=op[N_BITS_TO_ADDRESS_MODULES-1:0];
-                awake_module[op[N_BITS_TO_ADDRESS_MODULES-1:0]]<=1'b1;
-                state<=STATE__WAIT_MODULE_STOP;
-                sel___main_memory<=op[N_BITS_TO_ADDRESS_MODULES-1:0];
+                if(op[5]==1'b0) begin
+                    if(wait_module_wake==8'h20) begin
+                        spi_comm_started<=1'b1;
+
+                        if(op[3]==1'b0) 
+                            module_id_sel<=op[N_BITS_TO_ADDRESS_MODULES-1:0];
+                        awake_module[op[N_BITS_TO_ADDRESS_MODULES-1:0]]<=1'b1;
+                        state<=STATE__WAIT_MODULE_STOP;
+                        sel___main_memory<=op[N_BITS_TO_ADDRESS_MODULES-1:0];
+                    end
+                    else begin
+                        wait_module_wake<=wait_module_wake+8'h01;
+                    end
+                end
+                else if(op[5]==1'b1)begin
+                    gamepad_buttons<=op_args[15];
+                    state<=STATE__RESET;
+                end
 
             end
             STATE__WAIT_MODULE_STOP: begin
+                wait_module_wake<=8'h00;
                 if(sync__state_buffer) begin
                     if(module_stopped==1'b1) begin
                         leds<=6'b111110;

@@ -1,0 +1,67 @@
+
+
+<div class="row">
+    <div class="col-6 col-sm-5 col-lg-8" style="padding-top: 1.7em;">        
+        <ul class="nav nav-tabs" style="border:0px;"
+            x-sort="reorder($item, $position)"
+            x-sort:config="{ direction: 'horizontal', animation: 150 }"  
+            @updatetabs="update_event()"
+            @click.outside="closeMenu()">
+
+            <template x-for="tab in tabs"
+                    :key="tab.id + '-' + renderKey">
+
+                <li class="nav-item"
+                    x-sort:item="tab.id"
+                    :class="{ 'active': active === tab.id }"
+                    @click="selectTab(tab.id)"
+                    @dblclick.stop="renameTab(tab)"
+                    @contextmenu.prevent.stop="openMenu($event, tab)"
+
+                    >
+
+                    <template x-if="editing !== tab.id">
+                        <a  x-text="tab.filename" class="nav-link" href="#"></a>
+                    </template>
+
+                    <template x-if="editing === tab.id">
+                        <input
+                            x-sort:ignore
+                            x-ref="renameInput"
+                            type="text"
+                            x-model="editName"
+                            @click.stop
+                            @dblclick.stop
+                            @keydown.enter.prevent="confirmRename()"
+                            @keydown.escape.prevent="cancelRename()"
+                            @blur="confirmRename()">
+                    </template>
+
+                </li>
+
+            </template>
+        </ul>
+    </div>
+    <div class="col-6 col-sm-7 col-lg-4" style="text-align: right;">
+        <button id="newFileButton" class="btn btn-secondary" title="Novo arquivo" @click="add_new_tab()" style="margin-top: 1em;">add file</button>
+        <button id="compileButton"  class="btn btn-secondary"  @click="compile()" style="margin-top: 1em; margin-left: 1em;">
+            ▶ Compile
+        </button>
+    </div>
+    
+    <div class="context-menu"
+         x-show="contextTab !== null"
+         x-cloak
+         x-sort:ignore
+         :style="`left: ${menuX}px; top: ${menuY}px`"
+         @click.stop>
+
+        <button class="delete" @click="deleteTab()">
+            🗑 Delete file
+        </button>
+
+    </div>
+
+</div>
+
+

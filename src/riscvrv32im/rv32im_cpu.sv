@@ -22,7 +22,7 @@ module rv32im_cpu(
     output  reg [31:0] debug_signal
 
   );
-  
+  //`define __FIXEDPOINT__
 
   reg  [31:0]  mem_addr;
   reg  [31:0]  mem_wdata;
@@ -145,10 +145,17 @@ module rv32im_cpu(
   end
   reg is_doing_div_op;
   reg is_doing_rem_op;
+  `ifdef __FIXEDPOINT__
   reg is_doing_qdiv32;
+  `endif
 
-
+  `ifdef __FIXEDPOINT__
   wire pause_main_FSM_in_WRITEBACK_STAGE =is_doing_div_op|is_doing_rem_op|is_doing_qdiv32;
+  `else
+  wire pause_main_FSM_in_WRITEBACK_STAGE =is_doing_div_op|is_doing_rem_op;
+  `endif
+
+
   reg  signed [31:0] rs2_val_signed;
   reg  signed [31:0] rs1_val_signed;
   reg  signed [32:0] rs2_val_32bits_unsigned_in_a_reg_33bits_signed;
@@ -156,8 +163,9 @@ module rv32im_cpu(
   wire signed [63:0] product_MUL_AND_MULH = rs1_val_signed * rs2_val_signed;
   wire signed [65:0] product_MULHSU=rs1_val_signed *rs2_val_32bits_unsigned_in_a_reg_33bits_signed;
   wire        [63:0] product_MULHU = rs1_val * rs2_val;
+  `ifdef __FIXEDPOINT__
   wire signed [31:0] product_qdiv32 = product_MUL_AND_MULH>>>32;
-
+  `endif
 
 
   reg           start_div32;
@@ -180,7 +188,7 @@ module rv32im_cpu(
     .done(done_div32)
 
   );
-  
+  `ifdef __FIXEDPOINT__
   reg           start_qdiv32;
   wire [31:0]   quotient____qdiv32;
   wire          busy____qdiv32;
@@ -197,6 +205,8 @@ module rv32im_cpu(
     .busy(busy____qdiv32),
     .done(done____qdiv32)
   );
+  `endif
+
   reg          wr_en__fb;
   reg  [20:0]  wr_data__fb;
   wire         processing_insert__fb;
@@ -215,8 +225,10 @@ module rv32im_cpu(
       leds<=6'b111111;
       is_doing_div_op<=1'b0;
       is_doing_rem_op<=1'b0;
+      `ifdef __FIXEDPOINT__
       start_qdiv32<=1'b0;
       is_doing_qdiv32<=1'b0;
+      `endif
       wr_cmd_for_ppu_fifo<=1'b0;
       for (i = 0; i < 32; i = i + 1) begin
           regfile[i] <= 32'h0;
@@ -240,7 +252,7 @@ module rv32im_cpu(
             mem_we_half<=0;
             alu_result<=32'h00000000;
             branch_taken<=1'b0;
-            if(sync__state & time_that_stage_hold>8'h00) begin
+            if(sync__state & time_that_stage_hold>8'h01) begin
               state <= DECODE;
               instr <= mem_rdata;
             end
@@ -266,7 +278,7 @@ module rv32im_cpu(
           case(opcode)
             7'b0000011: begin
               mem_addr <= rs1_val + imm_i;
-              if(sync__state & time_that_stage_hold>8'h00 ) begin
+              if(sync__state & time_that_stage_hold>8'h01 ) begin
                 state    <= MEMORY;
               end
               `ifdef SIM
@@ -280,7 +292,7 @@ module rv32im_cpu(
               `ifdef __RTL_SIMULATION__
               `include "riscvrv32im/store.vh"
               `endif
-              if(sync__state & time_that_stage_hold>8'h00 & (~memory_control___busy)) begin
+              if(sync__state & time_that_stage_hold>8'h01 & (~memory_control___busy)) begin
                 state<= MEMORY;
               end
               `ifdef SIM
@@ -368,6 +380,7 @@ module rv32im_cpu(
               print_rd<=1'b1;
               `endif
             end
+            `ifdef __FIXEDPOINT__
             7'b0001011: begin //custom fixed point instructions
               `ifndef __RTL_SIMULATION__  
               `include "alu_fixed_point.vh"
@@ -383,6 +396,7 @@ module rv32im_cpu(
               print_rd<=1'b1;
               `endif
             end
+            `endif
             7'b0101011: begin //custom ppu instructions
               `ifndef __RTL_SIMULATION__  
               `include "control_ppu.vh"
@@ -391,6 +405,8 @@ module rv32im_cpu(
               `include "riscvrv32im/control_ppu.vh"
               `endif
             end
+            
+
             7'b0001111: begin // FENCE
               state <= WRITEBACK;
             end
@@ -475,6 +491,7 @@ module rv32im_cpu(
                   is_doing_rem_op<=1'b0;
                 end
               end
+              `ifdef __FIXEDPOINT__
               else if(is_doing_qdiv32) begin
                 start_qdiv32<=1'b0;
                 if(done____qdiv32) begin
@@ -482,6 +499,7 @@ module rv32im_cpu(
                     alu_result<=quotient____qdiv32;
                 end
               end
+              `endif
             end
           end
         end

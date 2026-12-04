@@ -64,16 +64,7 @@ void handleRoot(AsyncWebServerRequest *request)
 
     request->send(SPIFFS, "/index.html", "text/html");
 }
-void handleAlpinejs(AsyncWebServerRequest *request)
-{
-    if (!SPIFFS.exists("/alpinejs.js"))
-    {
-        request->send(404, "text/plain", "Arquivo nao encontrado");
-        return;
-    }
 
-    request->send(SPIFFS, "/alpinejs.js", "text/javascript");
-}
 void handleEnableProcessor(AsyncWebServerRequest *request)
 {
     if (shutdown_or_up_processor_v2(true))

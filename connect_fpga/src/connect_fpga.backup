@@ -1,0 +1,26 @@
+#include <Ps3Controller.h>
+
+void setup()
+{
+    Serial.begin(115200);
+    Ps3.begin();
+
+    String address = Ps3.getAddress();
+    Ps3.begin("f0:24:f9:45:93:5e");
+    Serial.println(address);
+
+}
+void loop(){
+    if (Ps3.isConnected()) {
+        Ps3.setPlayer(0);
+        Serial.println("Controle conectado!");
+
+        Serial.printf("Botao X: %d\n", Ps3.data.button.cross);
+        Serial.printf("Botao O: %d\n", Ps3.data.button.circle);
+
+        Serial.printf("Analogico LX: %d\n",
+                      Ps3.data.analog.stick.lx);
+
+    }
+    delay(2000);
+}

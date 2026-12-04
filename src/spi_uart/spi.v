@@ -15,7 +15,8 @@ module spi (
     input   wire            spi_can_access_memory,
     input   wire            rx,
     output  wire            tx,
-    output  wire  [5:0]     leds
+    output  wire  [5:0]     leds,
+    output  wire  [15:0]    gamepad_buttons
 );
 
 //`define __USE_UART__COM__
@@ -178,7 +179,8 @@ consumer_spi #(N_BITS_TO_ADDRESS_MODULES,N_MODULES) consumer_spi_0
     .ready_for_recv_data(mux__crc32_module_is_ready_for_recv_data____for_consumer_spi_mods[ID_MODULE____SPI___CONSUMER_SPI]),
     .op_args(op_args),
     .sel___main_memory(sel___main_memory),
-    .spi_comm_started(spi_comm_started)
+    .spi_comm_started(spi_comm_started),
+    .gamepad_buttons(gamepad_buttons)
 );
 `ifndef __USE_UART__COM__
 spi_slave spi_slave_0(

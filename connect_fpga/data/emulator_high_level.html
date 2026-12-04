@@ -1,0 +1,254 @@
+<div x-data="emulator_high_level()" class=" px-1 px-sm-1 px-xl-1">
+  <div class="px-1 px-sm-1 px-xl-1">
+
+    <div class="row g-4 align-items-start">
+      <div class="col-lg-8 col-md-7  col-sm-6 col-5" x-data="comp___ide___inst0" hx-get="comp___ide.html"
+        x-init="$nextTick(() => htmx.process($el))" hx-trigger="load">
+
+      </div>
+      <div class="col-lg-4 col-md-4 col-sm-6 col-7">
+        <div class="row py-2">
+          <div class="col-12">
+
+            <div class="card-header text-center fw-semibold">
+              Emulator High Level — Screen
+            </div>
+            <!-- id="game_canvas" é o que o pixel_generator.js vai desenhar -->
+            <canvas id="game_canvas" width="320" height="180" class="border border-secondary"
+              style="image-rendering: pixelated;" @dblclick="fullscreen = !fullscreen"        :style="fullscreen
+            ? 'position: fixed; top: 0; left: 0; height: 70vh; z-index: 9999;'
+            : ''"></canvas>
+          </div>
+        </div>
+
+
+
+        <div class="row g-4  py-2 align-items-start">
+
+          <!-- CAIXA DE DIALOGO: rodar N ciclos -->
+          <div class="col-12 ">
+            <div class="card border-secondary-subtle mb-3">
+              <div class="card-header fw-semibold">
+                Run Cycles
+              </div>
+              <div class="card-body">
+                <div class="row align-items-center py-1">
+                  <div class="col-6 col-md-5">
+                    <label for="n_cycles_input" class="form-label">Number of cycles</label>
+                    <input id="n_cycles_input" type="number" min="1" step="1" class="form-control"
+                      x-model.number="n_cicles_to_run">
+                  </div>
+                  <div class="col-6 col-md-4 d-flex align-items-end">
+                    <button type="button" class="btn btn-primary" @click="run_n_cicles()">
+                      <span>Run</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="row align-items-center py-1" style="margin-top: 4em;">
+                  <div class="col-6 col-md-5">
+                    <label>
+                      <input type="checkbox" x-model="run_forever" @change="onRunForeverChange()"> Run indefinitely
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="row g-4 align-items-start">
+            <button class="btn btn-primary" type="button" @click="openTutorial()">
+               Emulator Tutorial
+            </button>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="row g-4 align-items-start">
+      <div class="row g-4 align-items-start">
+        <!-- CONTROLES / CONFIG (mantido) -->
+        <div class="col-10" x-data="comp___make_game_data____inst0" hx-get="comp___make_game_data.html"
+          x-init="$nextTick(() => htmx.process($el))" hx-trigger="load">
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+
+
+
+
+
+
+
+
+
+
+   <div
+        class="modal fade"
+        x-ref="tutorialModal"
+        tabindex="-1"
+        aria-labelledby="tutorialTitle"
+        aria-hidden="true"
+        style="z-index: 999999999;"
+    >
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+
+                <!-- Modal header -->
+                <div class="modal-header">
+                    <h5 class="modal-title" id="tutorialTitle">
+                        Emulator Usage Tutorial
+                    </h5>
+
+                    <button
+                        type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Close"
+                    ></button>
+                </div>
+
+                <!-- Modal body -->
+                <div class="modal-body">
+
+                    <!-- Insert your HTML tutorial here -->
+
+
+                    <h2>Emulator Usage Tutorial</h2>
+
+                    <h3>1. Download the Example Project</h3>
+
+                    <p>
+                        First, it is recommended to download the
+                        <a href="#" @click.prevent="downloadFile('https://riscplay-artefacts-09b85f.gitlab.io/examples/program_40.json.prog', 'program_40.json.prog')">
+                            example project
+                        </a>.
+                        This is a JSON file containing a sample program.
+                    </p>
+
+                    <p>
+                        After downloading the file, scroll down the page until
+                        you find the <strong>Program to upload:</strong> field
+                        and upload the downloaded file.
+                    </p>
+
+                    <h3>2. Explore the Source Code</h3>
+
+                    <p>
+                        Once the file has been loaded, scroll back to the top
+                        of the page. You will notice that several tabs have
+                        been created in the code editor.
+                    </p>
+
+                    <p>
+                        It is not recommended to modify <code>startup.S</code>
+                        or <code>linker.ld</code>.
+                    </p>
+
+                    <p>
+                        This project is intended only to demonstrate the
+                        emulator's capabilities; it is not a complete game.
+                        However, it includes code demonstrating several
+                        features:
+                    </p>
+
+                    <ul>
+                        <li>Sprite loading and rendering.</li>
+                        <li>Color palette management.</li>
+                        <li>Tilemap handling.</li>
+                        <li>Collision detection.</li>
+                        <li>Internal timer usage.</li>
+                        <li>Game controller input.</li>
+                    </ul>
+
+                    <p>
+                        Controller input is mapped to a virtual
+                        PlayStation 2 controller in the emulator.
+                    </p>
+
+                    <h3>3. Compile and Upload the Program</h3>
+
+                    <p>
+                        After clicking the <strong>Compile</strong> button,
+                        scroll down the page and click
+                        <strong>Program FPGA</strong> to transfer the compiled
+                        program to the emulator.
+                    </p>
+
+                    <h3>4. Run the Program</h3>
+
+                    <p>
+                        To run the program, you can either check the
+                        <strong>Run indefinitely</strong> checkbox or specify
+                        the number of cycles you want the emulator to execute.
+                        Then, click the <strong>Run</strong> button.
+                    </p>
+
+                    <p>
+                        If you choose to run the emulator for a predefined
+                        number of cycles, you must execute more than one
+                        million cycles before anything becomes visible on
+                        the emulator's screen.
+                    </p>
+
+                    <h3>5. Keyboard Controls</h3>
+
+                    <p>
+                        Click on the emulator's screen to activate keyboard
+                        input. The following keys are mapped to the virtual
+                        PlayStation 2 controller:
+                    </p>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Keyboard Key</th>
+                                <th>PS2 Controller Button</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>A</td><td>Square</td></tr>
+                            <tr><td>W</td><td>Triangle</td></tr>
+                            <tr><td>D</td><td>Circle</td></tr>
+                            <tr><td>X</td><td>Cross</td></tr>
+                            <tr><td>Q</td><td>L1</td></tr>
+                            <tr><td>Z</td><td>L2</td></tr>
+                            <tr><td>E</td><td>R1</td></tr>
+                            <tr><td>C</td><td>R2</td></tr>
+                            <tr>
+                                <td>Arrow keys</td>
+                                <td>D-pad (Up, Down, Left, Right)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <h3>6. Fullscreen Mode</h3>
+
+                    <p>
+                        Double-click the emulator's screen to switch to
+                        fullscreen mode. To return to the original size,
+                        simply double-click the screen again.
+                    </p>
+
+
+                    <!-- Remaining tutorial content -->
+
+                </div>
+
+                <!-- Modal footer -->
+                <div class="modal-footer">
+                    <button
+                        type="button"
+                        class="btn btn-secondary"
+                        data-bs-dismiss="modal"
+                    >
+                        Close
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,212 @@
+<div x-data="audio_editor({ 'numberOfColumns': 24})">
+    <div class="row">
+        <div class="col-8">
+            <div class="row">
+                <div class="col-4">
+                    <div class="input-group mb-3" style="max-width: 25em;">
+                        <span class="input-group-text"> Number of columns </span>
+                        <input type="number" class="form-control" x-model.number="columns" min="0" max="40"
+                            @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight','ArrowUp', 'ArrowDown', 'Tab'].includes($event.key)) $event.preventDefault()"
+                            @input="columns = Math.max(0, Math.min(40, Math.floor(columns || 0)))">
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="input-group mb-3" style="max-width: 25em;">
+                        <span class="input-group-text"> Play speed </span>
+                        <input type="number" class="form-control" x-model.number="payspeed_in_notes_by_second" @input="set_payspeed()" min="0" max="40"
+                            @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight','ArrowUp', 'ArrowDown', 'Tab'].includes($event.key)) $event.preventDefault()"
+                            @input="columns = Math.max(0, Math.min(40, Math.floor(columns || 0)))">
+                    </div>
+                </div>
+                
+                <div class="col-4">
+                    <button id="compileButton"  class="btn btn-secondary"  @click="play()">
+                        ▶ 
+                    </button>
+                </div>
+            </div>
+            <div class="row py-2">
+                <div class="col-12">
+                    <div class="matrix-container" style="overflow-x: auto; position: relative;">
+                        <div  :style="'width: 1px; height: 165px; background-color: gray;position: absolute; z-index: 9999;  left:'+play_position+'px'"></div>
+                    
+                        <table class="matrix-grid">
+                            <template x-for="row in rows">
+                                <tr>
+                                    <template x-for="col in columns">
+                                        <td class="matrix-cell" :class="{ active: data[row-1][col-1] === 1 }"
+                                            :style="'background-color: hsl(0,0%,'+data[row-1][col-1].light+'%);'"
+                                            @click="toggle()" @dragover.prevent @drop.prevent="drop(row-1,col-1)">
+                                            <template x-if="data[row-1][col-1].type=='sine'">
+                                                <div draggable="true" class="sheet_element"                                                                                                    @contextmenu.prevent="deleteNote(row-1,col-1)"
+                                                    @contextmenu.prevent="deleteNote(row-1,col-1)"
+                                                    @dblclick="openPopUpMenu($event.clientX, $event.clientY,row-1,col-1)"
+                                                    @dragstart="dragStartMoveElement(row-1,col-1)">
+                                                    <img @click="openPopUpMenu($event.clientX,$event.clientY,row-1,col-1)"
+                                                        src="util/sine_wave_just_background.svg" width="45">
+                                                    <div class="text_inside_wave"><span
+                                                            x-text="data[row-1][col-1].note"></span></div>
+                                                </div>
+                                            </template>
+                                            <template x-if="data[row-1][col-1].type=='triangle'">
+                                                <div draggable="true" class="sheet_element"
+                                                    @contextmenu.prevent="deleteNote(row-1,col-1)"
+                                                    @dblclick="openPopUpMenu($event.clientX, $event.clientY,row-1,col-1)"
+                                                    @dragstart="dragStartMoveElement(row-1,col-1)">
+                                                    <img @click="openPopUpMenu($event.clientX,$event.clientY,row-1,col-1)"
+                                                        src="util/triangle_wave_just_background.svg" width="45">
+                                                    <div class="text_inside_wave"><span
+                                                            x-text="data[row-1][col-1].note"></span></div>
+                                                </div>
+                                            </template>
+                                            <template x-if="data[row-1][col-1].type=='sawtooth'">
+                                                <div draggable="true" class="sheet_element"
+                                                    @contextmenu.prevent="deleteNote(row-1,col-1)"
+                                                    @dblclick="openPopUpMenu($event.clientX, $event.clientY,row-1,col-1)"
+                                                    @dragstart="dragStartMoveElement(row-1,col-1)">
+                                                    <img @click="openPopUpMenu($event.clientX,$event.clientY,row-1,col-1)"
+                                                        src="util/sawtooth_wave_just_background.svg" width="45">
+                                                    <div class="text_inside_wave"><span
+                                                            x-text="data[row-1][col-1].note"></span></div>
+                                                </div>
+                                            </template>
+                                            <template x-if="data[row-1][col-1].type=='square'">
+                                                <div draggable="true"
+                                                    @contextmenu.prevent="deleteNote(row-1,col-1)"
+                                                    @dblclick="openPopUpMenu($event.clientX, $event.clientY,col-1,row-1)"
+                                                    @dragstart="dragStartMoveElement(row-1,col-1)"
+                                                    class="sheet_element">
+                                                    <img @click="openPopUpMenu($event.clientX,$event.clientY,row-1,col-1)"
+                                                        src="util/square_wave_just_background.svg" width="45">
+                                                    <div class="text_inside_wave"><span
+                                                            x-text="data[row-1][col-1].note"></span></div>
+                                                </div>
+                                            </template>
+                                        </td>
+                                    </template>
+                                </tr>
+                            </template>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-12"> Drag and drop the boxes with notes in the palette bellow in the table above:</div>
+    </div>
+    <div class="row py-4">
+        <div class="col-12">
+            <div class="input-group mb-3" style="max-width: 25em;">
+                <span class="input-group-text"> Select the note family to show in palette</span>
+                <select class="form-select" x-model="note_selected">
+                    <option value="C">C</option>
+                    <option value="C#">C#</option>
+                    <option value="D">D</option>
+                    <option value="D#">D#</option>
+                    <option value="E">E</option>
+                    <option value="F">F</option>
+                    <option value="F#">F#</option>
+                    <option value="G">G</option>
+                    <option value="G#">G#</option>
+                    <option value="A">A</option>
+                    <option value="A#">A#</option>
+                    <option value="B">B</option>
+                </select>
+            </div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-12">
+            <div>
+                <div class="row">
+                    <div class="col-2">
+                        <div class="row">
+                            <div class="col-12">
+                                <h6 style="text-align: center; min-width: 5em;"> wave</h6>
+                            </div>
+                        </div>
+                        <div class="row" style="margin-bottom: 10px;">
+                            <div class="col-12" style="text-align: center;"> <img draggable="false"
+                                    src="util/sine_wave.svg" width="60"> </div>
+                        </div>
+                        <div class="row" style="margin-bottom: 10px;">
+                            <div class="col-12" style="text-align: center;"> <img draggable="false"
+                                    src="util/triangle_wave.svg" width="60"> </div>
+                        </div>
+                        <div class="row" style="margin-bottom: 10px;">
+                            <div class="col-12" style="text-align: center;"> <img draggable="false"
+                                    src="util/sawtooth_wave.svg" width="60"> </div>
+                        </div>
+                        <div class="row" style="margin-bottom: 10px;">
+                            <div class="col-12" style="text-align: center;"> <img draggable="false"
+                                    src="util/square_wave.svg" width="60"> </div>
+                        </div>
+
+                    </div>
+
+                    <template x-for="octave in notes_pallet" :key="octave.n">
+                        <div class="col-1"
+                            style="max-width: 5em; margin-left: 0px; padding-left: 0px; padding-right: 0px; margin-right: 0px;">
+                            <div class="row align-items-center">
+                                <div class="col-7"
+                                    style="padding-left: 0px; padding-right: 0px; margin-left: 0px; margin-right: 0px; max-width: 5em;">
+                                    <h6 x-text="octave.n" style="text-align: center; min-width: 5em;"></h6>
+                                    <div class="palette_elements" draggable="true"
+                                        @dblclick="playNote(note_selected+octave.n,'sine')"
+                                        @dragstart="dragStart('sine',note_selected+octave.n)">
+                                        <img src="util/sine_wave_just_background.svg" width="30">
+                                        <div class="text_inside_wave"><span x-text="note_selected"></span><span
+                                                x-text="octave.n"></span></div>
+                                    </div>
+                                    <div class="palette_elements" draggable="true"
+                                        @dblclick="playNote(note_selected+octave.n,'triangle')"
+                                        @dragstart="dragStart('triangle',note_selected+octave.n)">
+                                        <img src="util/triangle_wave_just_background.svg" width="30">
+                                        <div class="text_inside_wave"><span x-text="note_selected"></span><span
+                                                x-text="octave.n"></span></div>
+                                    </div>
+
+                                    <div class="palette_elements" draggable="true"
+                                        @dblclick="playNote(note_selected+octave.n,'sawtooth')"
+                                        @dragstart="dragStart('sawtooth',note_selected+octave.n)">
+                                        <img src="util/sawtooth_wave_just_background.svg" width="30">
+                                        <div class="text_inside_wave"><span x-text="note_selected"></span><span
+                                                x-text="octave.n"></span></div>
+
+                                    </div>
+
+                                    <div class="palette_elements" draggable="true"
+                                        @dblclick="playNote(note_selected+octave.n,'square')"
+                                        @dragstart="dragStart('square',note_selected+octave.n)">
+                                        <img src="util/square_wave_just_background.svg" width="30">
+                                        <div class="text_inside_wave"><span x-text="note_selected"></span><span
+                                                x-text="octave.n"></span></div>
+                                    </div>
+
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="card" x-show="showPopupMenu" @click.outside="showPopupMenu = false"
+        :style="'position: absolute; top:'+ popUpMenuPositionY+'px; left:'+ popUpMenuPositionX+'px; background: #343a40; padding: 10px; z-index: 10000; margin:0px; padding:0.25em'">
+        <div class="card-body"
+            style="padding-bottom: 0.3em; padding-left: 0.3em; padding-right: 0.3em; padding-top: 0.3em;">
+            <h6 class="card-subtitle mb-2 text-body-secondary">Sound settigns</h6>
+            <div class="form-group">
+                <label for="frequency">Freq</label>
+                <input type="number" id="frequency" class="form-control"
+                    @keydown="if (!/[0-9]/.test($event.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight','ArrowUp', 'ArrowDown', 'Tab'].includes($event.key)) $event.preventDefault()"
+                    @input="updateVolume()" x-model.number="volumeDataSelected" min="0" max="255">
+            </div>
+
+        </div>
+    </div>
+</div>

@@ -33,10 +33,7 @@ module Pixel_Generator
     input  wire [20:0] fb_horizontal_offset__input,
     output reg         set_addr_to_frame_buffer__ack,
     input  wire [6:0]  n_32bits_words_processed_by_current_hdmi_request,
-    output reg         hdmi_ctrl_is_standby,
-    output reg  [31:0] debug_signal,
-    output reg  [5:0]  leds
-
+    output reg         hdmi_ctrl_is_standby
 ); 
 `define  __LOW_RESOLUTION__
 
@@ -254,8 +251,6 @@ always @(posedge I_pxl_clk ) begin
         set_addr_to_frame_buffer__prev<=1'b0;
         wating_set_framebuffer<=1'b0;
         fb_horizontal_offset<=21'b0;
-        debug_signal<=32'haa;
-        leds<=6'b111111;
     end
     else begin
         set_addr_to_frame_buffer__prev<=set_addr_to_frame_buffer;
@@ -268,8 +263,6 @@ always @(posedge I_pxl_clk ) begin
                 next_addr_to_first_line_of_fb_in_sdram<=addr_to_frame_buffer;
                 set_addr_to_frame_buffer__ack<=1'b1;
                 wating_set_framebuffer<=1'b0;
-                debug_signal<=32'h1ff;
-                leds<=6'b000000;
             end
         end
         else begin
@@ -464,8 +457,6 @@ always @(posedge I_pxl_clk ) begin
 end
 
 reg [11:0] V_cnt_prev;
-reg [31:0] count_debug;
-reg [3:0]  count_debug_2;
 reg [11:0] count_rows;
 reg [3:0] line;
 always @(posedge I_pxl_clk)
@@ -477,8 +468,6 @@ begin
 		V_cnt_prev<=12'h000;
 		De_hcnt_d1<=12'h000;
 		De_hcnt_d2<=12'h000;
-		count_debug<=32'h00000000;
-		count_debug_2<=4'h0;
 		count_rows<=12'd0;
 		ad_buffer_read<=`__N_COLS_for_11_bits__;
 		begin_write_buffer<=11'd0;
